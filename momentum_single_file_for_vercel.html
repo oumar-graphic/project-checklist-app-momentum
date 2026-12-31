@@ -1,0 +1,594 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Momentum</title>
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- React & ReactDOM -->
+  <script crossorigin src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+  <script crossorigin src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+  <!-- Babel for JSX in the browser -->
+  <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <style>
+    body { font-family: 'Inter', sans-serif; }
+  </style>
+</head>
+<body class="bg-slate-50 text-slate-900">
+  <div id="root"></div>
+
+  <script type="text/babel">
+    const { useState, useEffect } = React;
+
+    // Simple inline SVG icons (zero external build step needed)
+    const Icon = ({ path, className = "h-4 w-4" }) => (
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className}>
+        {path}
+      </svg>
+    );
+
+    const Icons = {
+      Flame: (c) => <Icon className={c} path={<path d="M8.5 14.5A2.5 2.5 0 0 0 11 12c0-1.38-.5-2-1-3-1.072-2.143-.224-4.054 2-6 .5 2.5 2 4.9 4 6.5 2 1.6 3 3.5 3 5.5a7 7 0 1 1-14 0c0-1.153.433-2.294 1-3a2.5 2.5 0 0 0 2.5 2.5z"/>} />,
+      Plus: (c) => <Icon className={c} path={<><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></>} />,
+      Trash2: (c) => <Icon className={c} path={<><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6"/><path d="M14 11v6"/><path d="M9 6V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"/></>} />,
+      CheckCircle2: (c) => <Icon className={c} path={<><circle cx="12" cy="12" r="10"/><path d="m9 12 2 2 4-4"/></>} />,
+      Circle: (c) => <Icon className={c} path={<circle cx="12" cy="12" r="10"/>} />,
+      Trophy: (c) => <Icon className={c} path={<><path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6"/><path d="M18 9h1.5a2.5 2.5 0 0 0 0-5H18"/><path d="M4 22h16"/><path d="M10 14.66V17c0 .55-.47.98-.97 1.21C7.85 18.75 7 20.24 7 22"/><path d="M14 14.66V17c0 .55.47.98.97 1.21C16.15 18.75 17 20.24 17 22"/><path d="M18 2H6v7a6 6 0 0 0 12 0V2Z"/></>} />,
+      Camera: (c) => <Icon className={c} path={<><path d="M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3l-2.5-3z"/><circle cx="12" cy="13" r="3"/></>} />,
+      RotateCcw: (c) => <Icon className={c} path={<><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/></>} />,
+      GripVertical: (c) => <Icon className={c} path={<><circle cx="9" cy="12" r="1"/><circle cx="9" cy="5" r="1"/><circle cx="9" cy="19" r="1"/><circle cx="15" cy="12" r="1"/><circle cx="15" cy="5" r="1"/><circle cx="15" cy="19" r="1"/></>} />,
+      ArrowUp: (c) => <Icon className={c} path={<><path d="m5 12 7-7 7 7"/><path d="M12 19V5"/></>} />,
+      ArrowDown: (c) => <Icon className={c} path={<><path d="M12 5v14"/><path d="m19 12-7 7-7-7"/></>} />,
+      X: (c) => <Icon className={c} path={<><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></>} />,
+      FolderKanban: (c) => <Icon className={c} path={<><path d="M4 20h16a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.93a2 2 0 0 1-1.66-.9l-.82-1.2A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13c0 1.1.9 2 2 2Z"/><path d="M8 10v4"/><path d="M12 10v2"/><path d="M16 10v6"/></>} />,
+      User: (c) => <Icon className={c} path={<><path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></>} />,
+    };
+
+    const STORAGE_KEY = 'momentum_app_state_v1';
+    const calculateLevel = (xp) => Math.floor(xp / 100) + 1;
+    const xpIntoCurrentLevel = (xp) => xp % 100;
+
+    const compressImage = (file, callback) => {
+      const reader = new FileReader();
+      reader.onload = (e) => {
+        const img = new Image();
+        img.onload = () => {
+          const canvas = document.createElement('canvas');
+          const maxWidth = 800;
+          const scale = Math.min(1, maxWidth / img.width);
+          canvas.width = img.width * scale;
+          canvas.height = img.height * scale;
+          const ctx = canvas.getContext('2d');
+          ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+          callback(canvas.toDataURL('image/jpeg', 0.72));
+        };
+        img.src = e.target.result;
+      };
+      reader.readAsDataURL(file);
+    };
+
+    const INITIAL_PROJECTS = [
+      {
+        id: 'starter-1',
+        title: 'Launch My First Momentum Project',
+        description: 'Check off each task to earn +10 XP and finish for a +50 XP bonus!',
+        status: 'ongoing',
+        startPhoto: null,
+        finishPhoto: null,
+        createdAt: new Date().toISOString(),
+        finishedAt: null,
+        tasks: [
+          { id: 't-1', text: 'Create a new project with a start photo', done: false },
+          { id: 't-2', text: 'Check off all tasks in a project', done: false },
+          { id: 't-3', text: 'Click Finish (+50 XP) to move it to Projects', done: false },
+        ],
+      },
+    ];
+
+    const loadSavedState = () => {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (!raw) return null;
+        return JSON.parse(raw);
+      } catch {
+        return null;
+      }
+    };
+
+    function App() {
+      const saved = loadSavedState();
+      const [activeTab, setActiveTab] = useState('projects');
+      const [displayName, setDisplayName] = useState(saved?.displayName || 'Builder');
+      const [xp, setXp] = useState(typeof saved?.xp === 'number' ? saved.xp : 0);
+      const [projects, setProjects] = useState(Array.isArray(saved?.projects) ? saved.projects : INITIAL_PROJECTS);
+      const [deletedProjects, setDeletedProjects] = useState(Array.isArray(saved?.deletedProjects) ? saved.deletedProjects : []);
+
+      const [newTitle, setNewTitle] = useState('');
+      const [newDesc, setNewDesc] = useState('');
+      const [newStartPhoto, setNewStartPhoto] = useState(null);
+      const [taskInputs, setTaskInputs] = useState({});
+      const [finishingProject, setFinishingProject] = useState(null);
+      const [finishPhotoDraft, setFinishPhotoDraft] = useState(null);
+      const [draggedId, setDraggedId] = useState(null);
+      const [toast, setToast] = useState(null);
+
+      const showToast = (msg) => {
+        setToast(msg);
+        setTimeout(() => setToast(null), 2400);
+      };
+
+      useEffect(() => {
+        try {
+          localStorage.setItem(
+            STORAGE_KEY,
+            JSON.stringify({ displayName, xp, projects, deletedProjects, updatedAt: new Date().toISOString() })
+          );
+        } catch {
+          showToast('Local storage is full (try smaller photos).');
+        }
+      }, [displayName, xp, projects, deletedProjects]);
+
+      const ongoingProjects = projects.filter((p) => p.status !== 'finished');
+      const finishedProjects = projects.filter((p) => p.status === 'finished');
+      const level = calculateLevel(xp);
+      const levelProgress = xpIntoCurrentLevel(xp);
+      const totalTasksDone = projects.reduce((sum, p) => sum + p.tasks.filter((t) => t.done).length, 0);
+
+      const handleCreateProject = (e) => {
+        e.preventDefault();
+        if (!newTitle.trim()) return showToast('Please enter a project title.');
+        const created = {
+          id: 'proj-' + Date.now(),
+          title: newTitle.trim(),
+          description: newDesc.trim(),
+          status: 'ongoing',
+          startPhoto: newStartPhoto,
+          finishPhoto: null,
+          createdAt: new Date().toISOString(),
+          finishedAt: null,
+          tasks: [],
+        };
+        setProjects((prev) => [created, ...prev]);
+        setNewTitle('');
+        setNewDesc('');
+        setNewStartPhoto(null);
+        showToast('Project created!');
+      };
+
+      const handleAddTask = (projectId) => {
+        const text = (taskInputs[projectId] || '').trim();
+        if (!text) return;
+        const newTask = { id: 'task-' + Date.now(), text, done: false };
+        setProjects((prev) => prev.map((p) => (p.id === projectId ? { ...p, tasks: [...p.tasks, newTask] } : p)));
+        setTaskInputs((prev) => ({ ...prev, [projectId]: '' }));
+      };
+
+      const handleToggleTask = (projectId, taskId) => {
+        let xpDelta = 0;
+        setProjects((prev) =>
+          prev.map((p) => {
+            if (p.id !== projectId) return p;
+            const updatedTasks = p.tasks.map((t) => {
+              if (t.id !== taskId) return t;
+              const nextDone = !t.done;
+              xpDelta = nextDone ? 10 : -10;
+              return { ...t, done: nextDone };
+            });
+            return { ...p, tasks: updatedTasks };
+          })
+        );
+        if (xpDelta !== 0) {
+          setXp((prev) => {
+            const nextXp = Math.max(0, prev + xpDelta);
+            const oldLvl = calculateLevel(prev);
+            const newLvl = calculateLevel(nextXp);
+            showToast(newLvl > oldLvl ? `Level Up! You reached Level ${newLvl}!` : xpDelta > 0 ? '+10 XP earned!' : '-10 XP adjusted');
+            return nextXp;
+          });
+        }
+      };
+
+      const handleDeleteTask = (projectId, taskId) => {
+        setProjects((prev) => prev.map((p) => (p.id === projectId ? { ...p, tasks: p.tasks.filter((t) => t.id !== taskId) } : p)));
+      };
+
+      const handleDeleteProject = (projectId) => {
+        const target = projects.find((p) => p.id === projectId);
+        if (!target) return;
+        setProjects((prev) => prev.filter((p) => p.id !== projectId));
+        setDeletedProjects((prev) => [{ ...target, deletedAt: new Date().toISOString() }, ...prev]);
+        showToast('Moved to Deleted Projects.');
+      };
+
+      const handleRestoreProject = (projectId) => {
+        const target = deletedProjects.find((p) => p.id === projectId);
+        if (!target) return;
+        const { deletedAt, ...restored } = target;
+        setDeletedProjects((prev) => prev.filter((p) => p.id !== projectId));
+        setProjects((prev) => [restored, ...prev]);
+        showToast('Project restored!');
+      };
+
+      const handleConfirmFinish = () => {
+        if (!finishingProject) return;
+        setProjects((prev) =>
+          prev.map((p) =>
+            p.id === finishingProject.id
+              ? { ...p, status: 'finished', finishPhoto: finishPhotoDraft || p.finishPhoto, finishedAt: new Date().toISOString() }
+              : p
+          )
+        );
+        setXp((prev) => {
+          const nextXp = prev + 50;
+          const oldLvl = calculateLevel(prev);
+          const newLvl = calculateLevel(nextXp);
+          showToast(newLvl > oldLvl ? `Project Finished (+50 XP) & Level ${newLvl}!` : 'Project Finished! +50 XP bonus earned!');
+          return nextXp;
+        });
+        setFinishingProject(null);
+        setFinishPhotoDraft(null);
+      };
+
+      const reorderOngoing = (fromId, toId) => {
+        if (fromId === toId) return;
+        const list = [...ongoingProjects];
+        const fromIndex = list.findIndex((p) => p.id === fromId);
+        const toIndex = list.findIndex((p) => p.id === toId);
+        if (fromIndex === -1 || toIndex === -1) return;
+        const [moved] = list.splice(fromIndex, 1);
+        list.splice(toIndex, 0, moved);
+        setProjects([...list, ...finishedProjects]);
+      };
+
+      const moveOngoingStep = (index, direction) => {
+        const targetIndex = index + direction;
+        if (targetIndex < 0 || targetIndex >= ongoingProjects.length) return;
+        reorderOngoing(ongoingProjects[index].id, ongoingProjects[targetIndex].id);
+      };
+
+      return (
+        <div className="min-h-screen bg-slate-50 text-slate-900">
+          {toast && (
+            <div className="fixed bottom-5 right-5 z-50 rounded-xl bg-slate-900 px-4 py-3 text-sm font-medium text-white shadow-lg">
+              {toast}
+            </div>
+          )}
+
+          <header className="sticky top-0 z-30 border-b border-slate-200 bg-white/90 backdrop-blur">
+            <div className="mx-auto flex max-w-4xl flex-wrap items-center justify-between gap-3 px-4 py-3">
+              <div className="flex items-center gap-2.5">
+                <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-indigo-600 text-white shadow-sm">
+                  {Icons.Flame("h-5 w-5")}
+                </div>
+                <div>
+                  <h1 className="text-lg font-bold leading-tight text-slate-900">Momentum</h1>
+                  <p className="text-xs text-slate-500">Level {level} · {xp} XP</p>
+                </div>
+              </div>
+
+              <nav className="flex items-center gap-1 rounded-xl bg-slate-100 p-1">
+                <button
+                  onClick={() => setActiveTab('projects')}
+                  className={`rounded-lg px-3 py-1.5 text-sm font-medium transition ${activeTab === 'projects' ? 'bg-white text-indigo-600 shadow-sm' : 'text-slate-600 hover:text-slate-900'}`}
+                >
+                  My Projects ({ongoingProjects.length})
+                </button>
+                <button
+                  onClick={() => setActiveTab('projectPage')}
+                  className={`flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-sm font-medium transition ${activeTab === 'projectPage' ? 'bg-white text-indigo-600 shadow-sm' : 'text-slate-600 hover:text-slate-900'}`}
+                >
+                  {Icons.FolderKanban("h-4 w-4")}
+                  Projects
+                </button>
+                <button
+                  onClick={() => setActiveTab('profile')}
+                  className={`flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-sm font-medium transition ${activeTab === 'profile' ? 'bg-white text-indigo-600 shadow-sm' : 'text-slate-600 hover:text-slate-900'}`}
+                >
+                  {Icons.User("h-4 w-4")}
+                  Profile
+                </button>
+              </nav>
+            </div>
+          </header>
+
+          <main className="mx-auto max-w-4xl px-4 py-6">
+            {activeTab === 'projects' && (
+              <div className="space-y-6">
+                <form onSubmit={handleCreateProject} className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+                  <h2 className="mb-3 text-base font-semibold text-slate-900">Start a New Project</h2>
+                  <div className="grid gap-3 sm:grid-cols-2">
+                    <input
+                      type="text"
+                      placeholder="Project title..."
+                      value={newTitle}
+                      onChange={(e) => setNewTitle(e.target.value)}
+                      className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-sm outline-none focus:border-indigo-500 focus:bg-white"
+                    />
+                    <input
+                      type="text"
+                      placeholder="Short description (optional)"
+                      value={newDesc}
+                      onChange={(e) => setNewDesc(e.target.value)}
+                      className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-sm outline-none focus:border-indigo-500 focus:bg-white"
+                    />
+                  </div>
+                  <div className="mt-3 flex flex-wrap items-center justify-between gap-3">
+                    <label className="flex cursor-pointer items-center gap-2 rounded-xl border border-dashed border-slate-300 px-3 py-2 text-xs font-medium text-slate-600 hover:border-indigo-400 hover:text-indigo-600">
+                      {Icons.Camera("h-4 w-4")}
+                      {newStartPhoto ? 'Change Start Photo' : 'Add Start Photo'}
+                      <input type="file" accept="image/*" capture="environment" className="hidden" onChange={(e) => { const file = e.target.files?.[0]; if (file) compressImage(file, setNewStartPhoto); }} />
+                    </label>
+                    <button type="submit" className="flex items-center gap-1.5 rounded-xl bg-indigo-600 px-4 py-2 text-sm font-semibold text-white shadow-sm hover:bg-indigo-700">
+                      {Icons.Plus("h-4 w-4")}
+                      Create Project
+                    </button>
+                  </div>
+                  {newStartPhoto && (
+                    <div className="relative mt-3 inline-block">
+                      <img src={newStartPhoto} alt="Start preview" className="h-24 w-36 rounded-xl border border-slate-200 object-cover" />
+                      <button type="button" onClick={() => setNewStartPhoto(null)} className="absolute -right-2 -top-2 rounded-full bg-slate-900 p-1 text-white">
+                        {Icons.X("h-3 w-3")}
+                      </button>
+                    </div>
+                  )}
+                </form>
+
+                {ongoingProjects.length === 0 ? (
+                  <div className="rounded-2xl border border-dashed border-slate-300 bg-white p-10 text-center">
+                    <p className="text-sm font-medium text-slate-600">No active projects right now. Create one above to start earning XP!</p>
+                  </div>
+                ) : (
+                  <div className="space-y-4">
+                    {ongoingProjects.map((project, index) => {
+                      const total = project.tasks.length;
+                      const done = project.tasks.filter((t) => t.done).length;
+                      const pct = total === 0 ? 0 : Math.round((done / total) * 100);
+                      const canFinish = total > 0 && done === total;
+
+                      return (
+                        <div
+                          key={project.id}
+                          draggable
+                          onDragStart={() => setDraggedId(project.id)}
+                          onDragOver={(e) => e.preventDefault()}
+                          onDrop={() => { if (draggedId) reorderOngoing(draggedId, project.id); setDraggedId(null); }}
+                          className={`rounded-2xl border border-slate-200 bg-white p-5 shadow-sm transition ${draggedId === project.id ? 'opacity-60 ring-2 ring-indigo-400' : ''}`}
+                        >
+                          <div className="flex items-start justify-between gap-3">
+                            <div className="flex items-start gap-2.5">
+                              <div title="Drag to reorder" className="mt-0.5 cursor-grab text-slate-400 hover:text-slate-600">
+                                {Icons.GripVertical("h-5 w-5")}
+                              </div>
+                              <div>
+                                <div className="flex flex-wrap items-center gap-2">
+                                  <h3 className="text-base font-bold text-slate-900">{project.title}</h3>
+                                  <span className="rounded-full bg-indigo-50 px-2.5 py-0.5 text-xs font-medium text-indigo-700">{project.status}</span>
+                                </div>
+                                {project.description && <p className="mt-1 text-sm text-slate-500">{project.description}</p>}
+                              </div>
+                            </div>
+                            <div className="flex items-center gap-1">
+                              <button onClick={() => moveOngoingStep(index, -1)} disabled={index === 0} className="rounded-lg p-1.5 text-slate-400 hover:bg-slate-100 hover:text-slate-700 disabled:opacity-30" title="Move up">{Icons.ArrowUp("h-4 w-4")}</button>
+                              <button onClick={() => moveOngoingStep(index, 1)} disabled={index === ongoingProjects.length - 1} className="rounded-lg p-1.5 text-slate-400 hover:bg-slate-100 hover:text-slate-700 disabled:opacity-30" title="Move down">{Icons.ArrowDown("h-4 w-4")}</button>
+                              <button onClick={() => handleDeleteProject(project.id)} className="rounded-lg p-1.5 text-slate-400 hover:bg-rose-50 hover:text-rose-600" title="Delete project">{Icons.Trash2("h-4 w-4")}</button>
+                            </div>
+                          </div>
+
+                          {project.startPhoto && <img src={project.startPhoto} alt="Project start" className="mt-3 h-40 w-full rounded-xl border border-slate-100 object-cover sm:w-64" />}
+
+                          <div className="mt-4">
+                            <div className="mb-1 flex items-center justify-between text-xs font-medium text-slate-500">
+                              <span>{done} / {total} tasks done</span>
+                              <span>{pct}%</span>
+                            </div>
+                            <div className="h-2 w-full overflow-hidden rounded-full bg-slate-100">
+                              <div className="h-full rounded-full bg-indigo-600 transition-all duration-300" style={{ width: `${pct}%` }} />
+                            </div>
+                          </div>
+
+                          <div className="mt-4 space-y-2">
+                            {project.tasks.map((task) => (
+                              <div key={task.id} className="flex items-center justify-between gap-2 rounded-xl border border-slate-100 bg-slate-50 px-3 py-2">
+                                <button onClick={() => handleToggleTask(project.id, task.id)} className="flex flex-1 items-center gap-2.5 text-left text-sm">
+                                  {task.done ? Icons.CheckCircle2("h-4 w-4 shrink-0 text-emerald-600") : Icons.Circle("h-4 w-4 shrink-0 text-slate-400")}
+                                  <span className={task.done ? 'text-slate-400 line-through' : 'text-slate-800'}>{task.text}</span>
+                                </button>
+                                <button onClick={() => handleDeleteTask(project.id, task.id)} className="rounded-md p-1 text-slate-400 hover:bg-rose-50 hover:text-rose-600" title="Delete task">{Icons.Trash2("h-3.5 w-3.5")}</button>
+                              </div>
+                            ))}
+                          </div>
+
+                          <div className="mt-3 flex gap-2">
+                            <input
+                              type="text"
+                              placeholder="Add a task (+10 XP when done)..."
+                              value={taskInputs[project.id] || ''}
+                              onChange={(e) => setTaskInputs((prev) => ({ ...prev, [project.id]: e.target.value }))}
+                              onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); handleAddTask(project.id); } }}
+                              className="flex-1 rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm outline-none focus:border-indigo-500"
+                            />
+                            <button onClick={() => handleAddTask(project.id)} className="rounded-xl bg-slate-900 px-3.5 py-2 text-sm font-medium text-white hover:bg-slate-800">Add</button>
+                          </div>
+
+                          <div className="mt-4 flex justify-end border-t border-slate-100 pt-3">
+                            <button
+                              onClick={() => { setFinishingProject(project); setFinishPhotoDraft(null); }}
+                              disabled={!canFinish}
+                              title={canFinish ? 'Finish project and earn +50 XP' : 'Complete all tasks to unlock Finish'}
+                              className={`flex items-center gap-1.5 rounded-xl px-4 py-2 text-sm font-semibold transition ${canFinish ? 'bg-emerald-600 text-white shadow-sm hover:bg-emerald-700' : 'cursor-not-allowed bg-slate-100 text-slate-400'}`}
+                            >
+                              {Icons.Trophy("h-4 w-4")}
+                              Finish (+50 XP)
+                            </button>
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                )}
+              </div>
+            )}
+
+            {activeTab === 'projectPage' && (
+              <div className="space-y-8">
+                <section className="space-y-3">
+                  <h2 className="text-lg font-bold text-slate-900">Finished Projects ({finishedProjects.length})</h2>
+                  {finishedProjects.length === 0 ? (
+                    <div className="rounded-2xl border border-dashed border-slate-300 bg-white p-8 text-center text-sm text-slate-500">
+                      No finished projects yet. Complete all tasks in a project and hit Finish!
+                    </div>
+                  ) : (
+                    <div className="grid gap-4 sm:grid-cols-2">
+                      {finishedProjects.map((project) => (
+                        <div key={project.id} className="rounded-2xl border border-emerald-200 bg-white p-4 shadow-sm">
+                          <div className="flex items-start justify-between gap-2">
+                            <div>
+                              <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2.5 py-0.5 text-xs font-semibold text-emerald-700">
+                                {Icons.Trophy("h-3 w-3")} Finished
+                              </span>
+                              <h3 className="mt-2 font-bold text-slate-900">{project.title}</h3>
+                              {project.description && <p className="mt-0.5 text-xs text-slate-500">{project.description}</p>}
+                            </div>
+                            <button onClick={() => handleDeleteProject(project.id)} className="rounded-lg p-1.5 text-slate-400 hover:bg-rose-50 hover:text-rose-600" title="Delete project">{Icons.Trash2("h-4 w-4")}</button>
+                          </div>
+                          {(project.startPhoto || project.finishPhoto) && (
+                            <div className="mt-3 grid grid-cols-2 gap-2">
+                              {project.startPhoto && (
+                                <div>
+                                  <p className="mb-1 text-[10px] font-semibold uppercase tracking-wide text-slate-400">Start</p>
+                                  <img src={project.startPhoto} alt="Start" className="h-28 w-full rounded-xl object-cover" />
+                                </div>
+                              )}
+                              {project.finishPhoto && (
+                                <div>
+                                  <p className="mb-1 text-[10px] font-semibold uppercase tracking-wide text-emerald-600">Finish</p>
+                                  <img src={project.finishPhoto} alt="Finish" className="h-28 w-full rounded-xl object-cover" />
+                                </div>
+                              )}
+                            </div>
+                          )}
+                          <p className="mt-3 text-xs text-slate-500">{project.tasks.length} tasks completed</p>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </section>
+
+                <section className="space-y-3">
+                  <h2 className="text-lg font-bold text-slate-900">Deleted Projects ({deletedProjects.length})</h2>
+                  {deletedProjects.length === 0 ? (
+                    <div className="rounded-2xl border border-dashed border-slate-300 bg-white p-6 text-center text-sm text-slate-500">Trash is empty.</div>
+                  ) : (
+                    <div className="space-y-2.5">
+                      {deletedProjects.map((project) => (
+                        <div key={project.id} className="flex items-center justify-between gap-3 rounded-xl border border-slate-200 bg-white p-4">
+                          <div>
+                            <p className="font-semibold text-slate-700">{project.title}</p>
+                            <p className="text-xs text-slate-400">{project.tasks.length} tasks · {project.status}</p>
+                          </div>
+                          <button onClick={() => handleRestoreProject(project.id)} className="flex items-center gap-1.5 rounded-lg border border-slate-200 px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50">
+                            {Icons.RotateCcw("h-3.5 w-3.5")}
+                            Restore
+                          </button>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </section>
+              </div>
+            )}
+
+            {activeTab === 'profile' && (
+              <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
+                <div className="h-32 bg-gradient-to-r from-indigo-500 via-sky-500 to-emerald-400" />
+                <div className="px-6 pb-6">
+                  <div className="-mt-10 flex flex-wrap items-end justify-between gap-4">
+                    <div className="flex items-end gap-4">
+                      <div className="flex h-20 w-20 items-center justify-center rounded-full border-4 border-white bg-slate-900 text-2xl font-bold text-white shadow">
+                        {displayName.charAt(0).toUpperCase()}
+                      </div>
+                      <div className="pb-1">
+                        <input
+                          type="text"
+                          value={displayName}
+                          onChange={(e) => setDisplayName(e.target.value)}
+                          className="border-b border-transparent bg-transparent text-xl font-bold text-slate-900 outline-none hover:border-slate-300 focus:border-indigo-500"
+                          title="Click to edit your name"
+                        />
+                        <p className="text-sm font-medium text-indigo-600">Level {level} · {xp} Total XP</p>
+                      </div>
+                    </div>
+                  </div>
+                  <div className="mt-6">
+                    <div className="mb-1 flex justify-between text-xs font-medium text-slate-500">
+                      <span>Progress to Level {level + 1}</span>
+                      <span>{levelProgress} / 100 XP</span>
+                    </div>
+                    <div className="h-2.5 w-full overflow-hidden rounded-full bg-slate-100">
+                      <div className="h-full rounded-full bg-indigo-600 transition-all" style={{ width: `${levelProgress}%` }} />
+                    </div>
+                  </div>
+                  <div className="mt-6 grid grid-cols-2 gap-3 sm:grid-cols-4">
+                    <div className="rounded-xl bg-slate-50 p-4 text-center">
+                      <p className="text-2xl font-bold text-slate-900">{projects.length}</p>
+                      <p className="text-xs font-medium text-slate-500">Total Projects</p>
+                    </div>
+                    <div className="rounded-xl bg-slate-50 p-4 text-center">
+                      <p className="text-2xl font-bold text-indigo-600">{ongoingProjects.length}</p>
+                      <p className="text-xs font-medium text-slate-500">Ongoing</p>
+                    </div>
+                    <div className="rounded-xl bg-slate-50 p-4 text-center">
+                      <p className="text-2xl font-bold text-emerald-600">{finishedProjects.length}</p>
+                      <p className="text-xs font-medium text-slate-500">Finished</p>
+                    </div>
+                    <div className="rounded-xl bg-slate-50 p-4 text-center">
+                      <p className="text-2xl font-bold text-slate-900">{totalTasksDone}</p>
+                      <p className="text-xs font-medium text-slate-500">Tasks Done</p>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            )}
+          </main>
+
+          {finishingProject && (
+            <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4 backdrop-blur-sm">
+              <div className="w-full max-w-md rounded-2xl bg-white p-6 shadow-xl">
+                <div className="flex items-start justify-between">
+                  <div>
+                    <h3 className="text-lg font-bold text-slate-900">Finish Project</h3>
+                    <p className="mt-0.5 text-sm text-slate-500">{finishingProject.title}</p>
+                  </div>
+                  <button onClick={() => setFinishingProject(null)} className="rounded-lg p-1 text-slate-400 hover:bg-slate-100">{Icons.X("h-5 w-5")}</button>
+                </div>
+                <div className="mt-4">
+                  <label className="flex cursor-pointer flex-col items-center justify-center gap-2 rounded-xl border-2 border-dashed border-slate-300 p-6 text-center text-sm text-slate-600 hover:border-emerald-400 hover:text-emerald-700">
+                    {Icons.Camera("h-6 w-6")}
+                    <span>{finishPhotoDraft ? 'Change Finish Photo' : 'Add a Finish Photo (Optional)'}</span>
+                    <input type="file" accept="image/*" capture="environment" className="hidden" onChange={(e) => { const file = e.target.files?.[0]; if (file) compressImage(file, setFinishPhotoDraft); }} />
+                  </label>
+                  {finishPhotoDraft && <img src={finishPhotoDraft} alt="Finish preview" className="mt-3 h-40 w-full rounded-xl object-cover" />}
+                </div>
+                <div className="mt-6 flex justify-end gap-2">
+                  <button onClick={() => setFinishingProject(null)} className="rounded-xl px-4 py-2 text-sm font-medium text-slate-600 hover:bg-slate-100">Cancel</button>
+                  <button onClick={handleConfirmFinish} className="flex items-center gap-1.5 rounded-xl bg-emerald-600 px-4 py-2 text-sm font-semibold text-white hover:bg-emerald-700">
+                    {Icons.Trophy("h-4 w-4")}
+                    Complete (+50 XP)
+                  </button>
+                </div>
+              </div>
+            </div>
+          )}
+        </div>
+      );
+    }
+
+    const root = ReactDOM.createRoot(document.getElementById('root'));
+    root.render(<App />);
+  </script>
+</body>
+</html>
